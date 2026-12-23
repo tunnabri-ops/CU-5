@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CU-5 studio</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 880px; padding: 0 1rem; line-height: 1.5; }
+  textarea { width: 100%; min-height: 320px; font-family: ui-monospace, monospace; font-size: 13px; }
+  button { padding: .5rem 1rem; font-size: 1rem; cursor: pointer; }
+  pre { background: #111; color: #eee; padding: 1rem; overflow: auto; white-space: pre-wrap; }
+  .muted { color: #666; }
+</style>
+</head>
+<body>
+<h1>CU-5 studio</h1>
+<p class="muted">Pre-flight check for a computer-use agent plan: schema, policy gate and
+dry-run simulation. Nothing here executes shell commands or drives a real browser.</p>
+<textarea id="plan" aria-label="Plan JSON"></textarea>
+<p><button id="run">Review plan</button> <span id="status" class="muted"></span></p>
+<pre id="out">Paste a plan and press Review.</pre>
+<script>
+const sample = {
+  name: "check-release-notes",
+  goal: "Confirm the latest version is listed on the releases page",
+  target: { isolated: true, kind: "vm" },
+  policy: { allowDomains: ["github.com"] },
+  steps: [
+    { id: "open", type: "open_url", url: "https://github.com/example/project/releases", pageText: "Releases v1.2.0" },
+    { id: "shot", type: "screenshot" },
+    { id: "check", type: "assert_text", text: "v1.2.0" }
+  ]
+};
+document.getElementById('plan').value = JSON.stringify(sample, null, 2);
+document.getElementById('run').addEventListener('click', async () => {
+  const out = document.getElementById('out');
+  const status = document.getElementById('status');
+  let plan;
+  try { plan = JSON.parse(document.getElementById('plan').value); }
+  catch (e) { out.textContent = 'Invalid JSON: ' + e.message; return; }
+  status.textContent = 'checking...';
+  const res = await fetch('/api/review', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ plan })
+  });
+  const data = await res.json();
+  status.textContent = '';
+  out.textContent = data.ok ? data.report
+    : 'Invalid plan:\n' + (data.validation ? data.validation.errors.join('\n') : JSON.stringify(data, null, 2));
+});
+</script>
+</body>
+</html>
